@@ -35,10 +35,13 @@ interface HistoryItem {
     precio_nuevo: number
     ahorro_generado: number
     negociacion_id?: string
+    supplier_id?: string
+    supplier_name?: string
     Neg_productos: {
         descripcion: string
         tipo: string
         supplier_id: string
+        supplier_name?: string
     } | null
 }
 
@@ -67,16 +70,17 @@ export default function SupplierDashboardPage({ params }: { params: Promise<{ id
     const loadDashboardData = async () => {
         setLoading(true)
         try {
-            // 1. Fetch Supplier Name
+            // 1. Fetch Supplier Details by stable sku_proveedor (with legacy temp-id fallback)
+            const decodedId = decodeURIComponent(id)
             let { data: supplierData } = await supabase
                 .from('Neg_query_proveedores')
                 .select('*')
-                .or(`nit.eq.${id},id.eq.${id},codigo.eq.${id}`)
-                .single()
+                .eq('sku_proveedor', decodedId)
+                .maybeSingle()
 
-            // Fallback: If no match and it's a temp ID, fetch all and find by index
-            if (!supplierData && id.startsWith('temp-id-')) {
-                const idx = parseInt(id.replace('temp-id-', ''))
+            // Fallback: If no match and it's a legacy temp ID, fetch all and find by index
+            if (!supplierData && decodedId.startsWith('temp-id-')) {
+                const idx = parseInt(decodedId.replace('temp-id-', ''))
                 const { data: allSuppliers } = await supabase
                     .from('Neg_query_proveedores')
                     .select('*')
@@ -86,10 +90,13 @@ export default function SupplierDashboardPage({ params }: { params: Promise<{ id
                 }
             }
 
+            const resolvedSku = supplierData?.sku_proveedor || decodedId
+            const resolvedName = supplierData?.proveedor || supplierData?.nombre || supplierData?.razon_social || supplierData?.proveedor_nombre || ''
+
             if (supplierData) {
-                setSupplierName(supplierData.proveedor || supplierData.nombre || supplierData.razon_social || supplierData.proveedor_nombre || 'Proveedor Desconocido')
+                setSupplierName(resolvedName || 'Proveedor Desconocido')
             } else {
-                setSupplierName(`Proveedor ${id}`)
+                setSupplierName(`Proveedor ${decodedId}`)
             }
 
             // 2. Fetch Full History for this supplier
@@ -100,19 +107,28 @@ export default function SupplierDashboardPage({ params }: { params: Promise<{ id
                     Neg_productos (
                         descripcion,
                         tipo,
-                        supplier_id
+                        supplier_id,
+                        supplier_name
                     )
                 `)
                 .order('fecha_cambio', { ascending: false })
 
             if (error) throw error
 
-            // Fix: Filter by supplier_id to avoid data leakage
-            // We compare the joined product's supplier_id with the current page param 'id'
-            // We try both strict equality and loose equality since one might be string/number
+            // Filter strictly by stable sku_proveedor (and matching supplier_name as fallback) to prevent cross-supplier leakage
+            const normalizedResolvedName = resolvedName.trim().toUpperCase()
             const validHistory = (historyData || []).filter(h => {
                 if (!h.Neg_productos) return false
-                return h.Neg_productos.supplier_id == id
+                const rowSku = h.supplier_id || h.Neg_productos.supplier_id
+                const rowName = (h.supplier_name || h.Neg_productos.supplier_name || '').trim().toUpperCase()
+
+                if (resolvedSku && !resolvedSku.startsWith('temp-id-') && rowSku === resolvedSku) {
+                    return true
+                }
+                if (normalizedResolvedName && rowName && rowName === normalizedResolvedName) {
+                    return true
+                }
+                return false
             })
 
             setHistory(validHistory)

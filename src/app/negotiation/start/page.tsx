@@ -36,11 +36,11 @@ export default function SupplierSelectionPage() {
 
                 console.log('Suppliers Data:', data) // Debugging: Check column names
 
-                // Ensure every supplier has a unique ID for the UI
+                // Ensure every supplier has a stable unique ID using sku_proveedor
                 const safeData = (data || []).map((s: any, idx: number) => ({
                     ...s,
-                    // Use existing ID or NIT, fallback to index-based string to guarantee uniqueness
-                    _ui_id: s.id || s.nit || s.NIT || s.codigo || `temp-id-${idx}`
+                    // Use stable sku_proveedor first; fallback to other known keys or index only as last resort
+                    _ui_id: s.sku_proveedor || s.id || s.nit || s.NIT || s.codigo || `temp-id-${idx}`
                 }))
 
                 setSuppliers(safeData)
@@ -184,7 +184,7 @@ export default function SupplierSelectionPage() {
                                 // Try to determine correct fields gracefully
                                 const displayName = supplier.proveedor || supplier.nombre || supplier.razon_social || 'Nombre Desconocido';
                                 const displayId = supplier._ui_id; // Use our safe ID
-                                const realId = supplier.nit || supplier.id || supplier.codigo || 'N/A';
+                                const realId = supplier.sku_proveedor || supplier.nit || supplier.id || supplier.codigo || 'N/A';
                                 const displayCategory = supplier.categoria || supplier.sector || 'General';
 
                                 return (

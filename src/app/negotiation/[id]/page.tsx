@@ -61,16 +61,17 @@ export default function NegotiationPage({
     const loadData = async () => {
         setLoading(true)
         try {
-            // 1. Fetch Supplier Details
+            // 1. Fetch Supplier Details by stable sku_proveedor (with legacy temp-id fallback)
+            const decodedId = decodeURIComponent(id)
             let { data: supplierData } = await supabase
                 .from('Neg_query_proveedores')
                 .select('*')
-                .or(`nit.eq."${id}",id.eq."${id}",codigo.eq."${id}"`)
-                .single()
+                .eq('sku_proveedor', decodedId)
+                .maybeSingle()
 
-            // Fallback: If no match and it's a temp ID, fetch all and find by index
-            if (!supplierData && id.startsWith('temp-id-')) {
-                const idx = parseInt(id.replace('temp-id-', ''))
+            // Fallback: If no match and it's a legacy temp ID, fetch all and find by index
+            if (!supplierData && decodedId.startsWith('temp-id-')) {
+                const idx = parseInt(decodedId.replace('temp-id-', ''))
                 const { data: allSuppliers } = await supabase
                     .from('Neg_query_proveedores')
                     .select('*')
@@ -82,20 +83,20 @@ export default function NegotiationPage({
 
             if (supplierData) {
                 setSupplier(supplierData)
-                const name = supplierData.proveedor || supplierData.nombre || supplierData.razon_social || supplierData.proveedor_nombre || `Proveedor ${id}`
+                const name = supplierData.proveedor || supplierData.nombre || supplierData.razon_social || supplierData.proveedor_nombre || `Proveedor ${decodedId}`
                 setSupplierName(name)
             } else {
-                setSupplierName(`Proveedor ${id}`)
+                setSupplierName(`Proveedor ${decodedId}`)
             }
 
             // Resolve the stable ID for database lookups (Negotiated products)
-            const stableId = supplierData?.nit || supplierData?.codigo || id
+            const stableId = supplierData?.sku_proveedor || supplierData?.nit || supplierData?.codigo || decodedId
 
             // 2. Fetch Products from Neg_base (Master)
             let { data: baseData, error: baseError } = await supabase
                 .from('Neg_base')
                 .select('*')
-                .or(`Codigo_provedor.eq."${id}",Provedor.eq."${supplierData?.proveedor || id}"`)
+                .or(`Codigo_provedor.eq."${stableId}",Provedor.eq."${supplierData?.proveedor || decodedId}"`)
 
             if (baseError) throw baseError
 
@@ -359,7 +360,7 @@ export default function NegotiationPage({
             }
 
             const currentNegotiationId = nextId.toString()
-            const stableSupplierId = supplier?.nit || supplier?.codigo || id
+            const stableSupplierId = supplier?.sku_proveedor || supplier?.nit || supplier?.codigo || decodeURIComponent(id)
 
             for (const product of changedProducts) {
                 const priceToStore = product.tipo === 'Ahorro' ? product.precio_negociado : product.precio_actual

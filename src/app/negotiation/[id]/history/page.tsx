@@ -63,11 +63,12 @@ export default function NegotiationHistoryPage({ params }: { params: Promise<{ i
             if (sups) setSuppliers(sups)
 
             // 2. Resolve the stable ID for the initial filter
-            let initialStableId = id
-            let supplierData = sups?.find(s => s.nit == id || s.id == id || s.codigo == id)
+            const decodedId = decodeURIComponent(id)
+            let initialStableId = decodedId
+            let supplierData = sups?.find(s => s.sku_proveedor == decodedId || s.nit == decodedId || s.id == decodedId || s.codigo == decodedId)
 
-            if (!supplierData && id.startsWith('temp-id-')) {
-                const idx = parseInt(id.replace('temp-id-', ''))
+            if (!supplierData && decodedId.startsWith('temp-id-')) {
+                const idx = parseInt(decodedId.replace('temp-id-', ''))
                 if (sups && sups[idx]) {
                     supplierData = sups[idx]
                 }
@@ -75,10 +76,10 @@ export default function NegotiationHistoryPage({ params }: { params: Promise<{ i
 
             if (supplierData) {
                 // Prioritize name as the identifier for filtering
-                initialStableId = supplierData.proveedor || supplierData.nombre || supplierData.razon_social || supplierData.nit || id
+                initialStableId = supplierData.proveedor || supplierData.nombre || supplierData.razon_social || supplierData.sku_proveedor || supplierData.nit || decodedId
                 setSelectedSupplier(initialStableId)
             } else {
-                setSelectedSupplier(id)
+                setSelectedSupplier(decodedId)
             }
 
             // 3. Load history with the resolved ID
@@ -100,7 +101,7 @@ export default function NegotiationHistoryPage({ params }: { params: Promise<{ i
                 setSupplierName('Todos los Proveedores')
             } else {
                 const found = suppliers.find(s =>
-                    s.nit == targetId || s.id == targetId || s.codigo == targetId || s._ui_id == targetId
+                    s.sku_proveedor == targetId || s.nit == targetId || s.id == targetId || s.codigo == targetId || s._ui_id == targetId || s.proveedor == targetId
                 )
                 if (found) {
                     setSupplierName(found.proveedor || found.nombre || found.razon_social || found.proveedor_nombre || 'Proveedor Seleccionado')
@@ -145,8 +146,9 @@ export default function NegotiationHistoryPage({ params }: { params: Promise<{ i
             // 3. Resolve possible IDs for ONLY the target selection
             const possibleIds: string[] = [targetId]
 
-            // Find the supplier object to get its alternate identities (NIT, Code)
+            // Find the supplier object to get its alternate identities (sku_proveedor, NIT, Code)
             const foundSup = suppliers.find(s =>
+                s.sku_proveedor?.toString() === targetId ||
                 s.nit?.toString() === targetId ||
                 s.id?.toString() === targetId ||
                 s.codigo?.toString() === targetId ||
@@ -154,6 +156,7 @@ export default function NegotiationHistoryPage({ params }: { params: Promise<{ i
             )
 
             if (foundSup) {
+                if (foundSup.sku_proveedor) possibleIds.push(foundSup.sku_proveedor.toString())
                 if (foundSup.nit) possibleIds.push(foundSup.nit.toString())
                 if (foundSup.codigo) possibleIds.push(foundSup.codigo.toString())
                 if (foundSup.proveedor) possibleIds.push(foundSup.proveedor)

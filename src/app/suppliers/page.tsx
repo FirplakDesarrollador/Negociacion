@@ -23,10 +23,10 @@ export default function SuppliersListPage() {
                 .select('*')
 
             if (data) {
-                // Enforce a stable ID
+                // Enforce a stable ID using sku_proveedor
                 const safeData = data.map((s: any, idx: number) => ({
                     ...s,
-                    _ui_id: s.id || s.nit || s.NIT || s.codigo || `temp-id-${idx}`
+                    _ui_id: s.sku_proveedor || s.id || s.nit || s.NIT || s.codigo || `temp-id-${idx}`
                 }))
                 setSuppliers(safeData)
             }
@@ -39,7 +39,7 @@ export default function SuppliersListPage() {
 
     const filteredSuppliers = suppliers.filter(s =>
         (s.proveedor || s.nombre || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (s.nit || '').toString().includes(searchTerm)
+        (s.sku_proveedor || s.nit || '').toString().toLowerCase().includes(searchTerm.toLowerCase())
     )
 
     return (
@@ -109,7 +109,7 @@ export default function SuppliersListPage() {
                                             {supplier.proveedor || supplier.nombre || 'Nombre no disponible'}
                                         </h3>
                                         <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-500">
-                                            NIT: {supplier.nit || supplier.id || 'N/A'}
+                                            NIT: {supplier.sku_proveedor || supplier.nit || supplier.id || 'N/A'}
                                         </span>
                                     </div>
                                 </div>
